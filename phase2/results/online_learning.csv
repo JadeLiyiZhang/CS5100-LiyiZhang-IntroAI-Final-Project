@@ -1,0 +1,81 @@
+split,model,f1,roc_auc
+0,"Fixed experts, equal weights",0.5407725321888412,0.697468150298339
+0,"Fixed experts, adaptive score weights",0.5367965367965368,0.6932752781809385
+0,"Retrained experts, equal weights",0.5171102661596958,0.6898080954684728
+0,"Retrained experts, adaptive score weights",0.5136186770428015,0.6894049346879535
+1,"Fixed experts, equal weights",0.4928571428571429,0.6549750040316078
+1,"Fixed experts, adaptive score weights",0.5054945054945055,0.6563457506853733
+1,"Retrained experts, equal weights",0.5072463768115942,0.65376552169005
+1,"Retrained experts, adaptive score weights",0.5092250922509225,0.6538461538461539
+2,"Fixed experts, equal weights",0.5303030303030303,0.6547331075632963
+2,"Fixed experts, adaptive score weights",0.5313653136531366,0.6490082244799226
+2,"Retrained experts, equal weights",0.5144927536231884,0.6409450088695372
+2,"Retrained experts, adaptive score weights",0.5177304964539007,0.631107885824867
+3,"Fixed experts, equal weights",0.5187713310580204,0.6671504596032898
+3,"Fixed experts, adaptive score weights",0.5187713310580204,0.6676342525399129
+3,"Retrained experts, equal weights",0.49333333333333335,0.6666666666666666
+3,"Retrained experts, adaptive score weights",0.4983388704318937,0.6665860345105628
+4,"Fixed experts, equal weights",0.48484848484848486,0.604579906466699
+4,"Fixed experts, adaptive score weights",0.5120772946859904,0.6036123205934527
+4,"Retrained experts, equal weights",0.526829268292683,0.659329140461216
+4,"Retrained experts, adaptive score weights",0.541871921182266,0.6596516690856313
+5,"Fixed experts, equal weights",0.5046728971962616,0.6270762780196741
+5,"Fixed experts, adaptive score weights",0.5142857142857142,0.6277213352685052
+5,"Retrained experts, equal weights",0.5614035087719298,0.690291888405096
+5,"Retrained experts, adaptive score weights",0.5550660792951542,0.6903725205611998
+6,"Fixed experts, equal weights",0.4943820224719101,0.6833575229801645
+6,"Fixed experts, adaptive score weights",0.4961832061068702,0.6801322367360103
+6,"Retrained experts, equal weights",0.5132075471698113,0.7065795839380745
+6,"Retrained experts, adaptive score weights",0.5,0.7012578616352201
+7,"Fixed experts, equal weights",0.502283105022831,0.6052249637155298
+7,"Fixed experts, adaptive score weights",0.5,0.6038542170617642
+7,"Retrained experts, equal weights",0.5283018867924528,0.6457829382357684
+7,"Retrained experts, adaptive score weights",0.5209302325581395,0.6432027092404452
+8,"Fixed experts, equal weights",0.5116279069767442,0.6262699564586357
+8,"Fixed experts, adaptive score weights",0.5137614678899083,0.6276407031124013
+8,"Retrained experts, equal weights",0.5205479452054794,0.6577971294952427
+8,"Retrained experts, adaptive score weights",0.5181818181818182,0.657071440090308
+9,"Fixed experts, equal weights",0.49814126394052044,0.6561844863731656
+9,"Fixed experts, adaptive score weights",0.4925373134328358,0.6517497177874536
+9,"Retrained experts, equal weights",0.514018691588785,0.6390098371230446
+9,"Retrained experts, adaptive score weights",0.5,0.642154491211095
+10,"Fixed experts, equal weights",0.5188284518828452,0.6648927592323819
+10,"Fixed experts, adaptive score weights",0.5232067510548524,0.6680374133204322
+10,"Retrained experts, equal weights",0.525,0.6638445412030316
+10,"Retrained experts, adaptive score weights",0.5,0.6644089662957587
+11,"Fixed experts, equal weights",0.502283105022831,0.6252217384292855
+11,"Fixed experts, adaptive score weights",0.509090909090909,0.6204644412191582
+11,"Retrained experts, equal weights",0.5234375,0.6716658603451056
+11,"Retrained experts, adaptive score weights",0.5254901960784314,0.6726334462183519
+12,"Fixed experts, equal weights",0.5378787878787878,0.6552169004999193
+12,"Fixed experts, adaptive score weights",0.5433962264150943,0.6535236252217385
+12,"Retrained experts, equal weights",0.5298507462686567,0.6638445412030317
+12,"Retrained experts, adaptive score weights",0.5298507462686567,0.6624737945492661
+13,"Fixed experts, equal weights",0.5308056872037915,0.6895661990001613
+13,"Fixed experts, adaptive score weights",0.5242718446601942,0.6892436703757459
+13,"Retrained experts, equal weights",0.5233644859813084,0.6778745363651024
+13,"Retrained experts, adaptive score weights",0.5420560747663551,0.6824705692630221
+14,"Fixed experts, equal weights",0.4745762711864407,0.6178035800677311
+14,"Fixed experts, adaptive score weights",0.4721030042918455,0.6159490404773423
+14,"Retrained experts, equal weights",0.48360655737704916,0.6290920819222705
+14,"Retrained experts, adaptive score weights",0.48132780082987553,0.6260280599903242
+15,"Fixed experts, equal weights",0.5113636363636364,0.6323980003225286
+15,"Fixed experts, adaptive score weights",0.519774011299435,0.6326398967908401
+15,"Retrained experts, equal weights",0.5181818181818182,0.6391711014352522
+15,"Retrained experts, adaptive score weights",0.5135135135135135,0.6432027092404451
+16,"Fixed experts, equal weights",0.5357142857142857,0.6550556361877116
+16,"Fixed experts, adaptive score weights",0.5333333333333333,0.6549750040316078
+16,"Retrained experts, equal weights",0.5398230088495575,0.6736816642477019
+16,"Retrained experts, adaptive score weights",0.5232067510548524,0.6733591356232865
+17,"Fixed experts, equal weights",0.5394190871369294,0.6826318335752297
+17,"Fixed experts, adaptive score weights",0.5517241379310345,0.6864215449121109
+17,"Retrained experts, equal weights",0.5333333333333333,0.6696500564425093
+17,"Retrained experts, adaptive score weights",0.5403225806451613,0.6706176423157555
+18,"Fixed experts, equal weights",0.49295774647887325,0.6373971940009675
+18,"Fixed experts, adaptive score weights",0.48936170212765956,0.6399774229962908
+18,"Retrained experts, equal weights",0.488135593220339,0.6488469601677149
+18,"Retrained experts, adaptive score weights",0.4864864864864865,0.6495726495726495
+19,"Fixed experts, equal weights",0.5388127853881278,0.6390098371230446
+19,"Fixed experts, adaptive score weights",0.5370370370370371,0.6399774229962909
+19,"Retrained experts, equal weights",0.5358851674641149,0.681422351233672
+19,"Retrained experts, adaptive score weights",0.5145631067961165,0.6784389614578293

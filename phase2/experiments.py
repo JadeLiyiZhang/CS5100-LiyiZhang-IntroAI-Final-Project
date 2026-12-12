@@ -113,7 +113,10 @@ def score_base_models(train_features, train_target, evaluation_features):
 
 def run_stacking(train_features, test_features, train_target, test_target):
     """Train the meta-model on the out-of-fold scores from the base models and evaluate on the test set.
-    Every model's F1 threshold is chosen on its own out-of-fold training scores."""
+    Each base model's F1 threshold is chosen on its out-of-fold training scores. The stacking
+    threshold is chosen on out-of-fold meta-model predictions, but the base-model features
+    those meta-models were trained on came from the whole training set, so the stacking
+    threshold is only approximately out-of-fold. The test ROC AUC does not depend on it."""
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     out_of_fold_scores = np.empty((len(train_target), 3))
     # Each row gets scores from base models fitted on the other folds.
@@ -252,26 +255,42 @@ def run_online_learning(features, target, beta=0.05, random_state=RANDOM_STATE, 
 def run_online_learning_repeats(features, target, repeats=ONLINE_REPEATS):
     """Repeat the online experiment over several random base/stream splits."""
     print("\nExperiment 3: Online learning")
-    print("Adaptive weights = online weighted-majority style update (no past data revisited).")
+    print("Adaptive weights = online weighted-majority style update using only the current batch's errors.")
     print("Retrained experts = periodic batch retraining on all data seen so far.")
-    print("F1 uses a threshold re-chosen before each batch from all labelled scores seen so far.")
+    print("F1 uses a threshold re-chosen before each batch from all labelled scores seen so far,")
+    print("so F1 differences mix weighting with threshold calibration; ROC AUC isolates the weighting.")
     run_online_learning(features, target)
     print(f"\nMean over {repeats} random base/stream splits:")
     runs = [
         run_online_learning(features, target, random_state=seed, verbose=False)
         for seed in range(repeats)
     ]
-    summarize_runs(runs)
+    mean_table = summarize_runs(runs)
     print("Paired differences (effect of adaptive weights, then effect of retraining):")
-    compare_pairs(runs, [
+    pair_table = compare_pairs(runs, [
         ("Fixed experts, adaptive score weights", "Fixed experts, equal weights"),
         ("Retrained experts, adaptive score weights", "Retrained experts, equal weights"),
         ("Retrained experts, equal weights", "Fixed experts, equal weights"),
     ])
+    return runs, mean_table + [""] + pair_table
 
 
 def split_data(features, target, seed):
     return train_test_split(features, target, test_size=0.25, stratify=target, random_state=seed)
+
+
+def save_runs(path, runs, extra_columns=None):
+    """Write one row per (split, model) with its F1 and ROC AUC to a CSV file."""
+    rows = []
+    for split, run in enumerate(runs):
+        for model, (f1, roc_auc) in run.items():
+            row = {"split": split, "model": model, "f1": f1, "roc_auc": roc_auc}
+            if extra_columns is not None:
+                row.update(extra_columns[split])
+            rows.append(row)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(path, index=False)
+    print(f"Saved {path}")
 
 
 def main():
@@ -281,11 +300,19 @@ def main():
     parser.add_argument(
         "--dataset", type=Path, default=root / "datasets" / "student-mat.csv"
     )
+    parser.add_argument(
+        "--results-dir", type=Path, default=Path(__file__).resolve().parent / "results"
+    )
     args = parser.parse_args()
     features, target = load_features(args.dataset)
     print(f"Loaded {len(target)} students, including {target.sum()} at risk")
     print(f"Experiments 1 and 2 report the mean over {REPEATS} stratified 75/25 train/test splits.")
-    print("F1 uses each model's threshold chosen on out-of-fold training scores.")
+    print("F1 uses each model's threshold chosen on out-of-fold training scores "
+          "(only approximately out-of-fold for Stacking).")
+
+    summary = ["# Phase 2 results", "",
+               "dF1 / dAUC = model minus baseline on the same split; "
+               "wins = splits where the model is higher.", ""]
 
     print("\nExperiment 1: Feature selection")
     all_name, reduced_name = "Gradient Boosting, all features", "Gradient Boosting, reduced features"
@@ -294,30 +321,46 @@ def main():
     for round_number, k_candidates in enumerate([K_CANDIDATES_ROUND_1, K_CANDIDATES_ROUND_2], start=1):
         print(f"\nRound {round_number}: k chosen from {k_candidates}")
         run_feature_selection(*split_data(features, target, RANDOM_STATE), k_candidates)
-        selection_runs = []
+        selection_runs, selection_details = [], []
         for seed in range(REPEATS):
             results, best_k, raw_count = run_feature_selection(
                 *split_data(features, target, seed), k_candidates, verbose=False
             )
             selection_runs.append(results)
+            selection_details.append({"k": best_k, "raw_fields_used": raw_count})
             print(f"  Split {seed}: k={best_k}, raw fields used {raw_count}/{features.shape[1]}, "
                   f"dF1={results[reduced_name][0] - results[all_name][0]:+.4f}, "
                   f"dAUC={results[reduced_name][1] - results[all_name][1]:+.4f}")
-        summarize_runs(selection_runs)
-        compare_pairs(selection_runs, [(reduced_name, all_name)])
+        mean_table = summarize_runs(selection_runs)
+        pair_table = compare_pairs(selection_runs, [(reduced_name, all_name)])
+        save_runs(args.results_dir / f"feature_selection_round{round_number}.csv",
+                  selection_runs, selection_details)
+        summary += [f"## Experiment 1: Feature selection, round {round_number} "
+                    f"(k chosen from {k_candidates}, {REPEATS} splits)", ""]
+        summary += mean_table + [""] + pair_table + [""]
 
     print("\nExperiment 2: Stacking and Baseline Models")
     stacking_runs = [
         run_stacking(*split_data(features, target, seed)) for seed in range(REPEATS)
     ]
-    summarize_runs(stacking_runs)
-    compare_pairs(stacking_runs, [
+    mean_table = summarize_runs(stacking_runs)
+    pair_table = compare_pairs(stacking_runs, [
         ("Stacking", "Scratch Random Forest"),
         ("Stacking", "Gradient Boosting"),
         ("Stacking", "Logistic Regression"),
     ])
+    save_runs(args.results_dir / "stacking.csv", stacking_runs)
+    summary += [f"## Experiment 2: Stacking ({REPEATS} splits)", ""]
+    summary += mean_table + [""] + pair_table + [""]
 
-    run_online_learning_repeats(features, target)
+    online_runs, online_tables = run_online_learning_repeats(features, target)
+    save_runs(args.results_dir / "online_learning.csv", online_runs)
+    summary += [f"## Experiment 3: Online learning ({ONLINE_REPEATS} splits)", ""]
+    summary += online_tables + [""]
+
+    summary_path = args.results_dir / "summary.md"
+    summary_path.write_text("\n".join(summary))
+    print(f"Saved {summary_path}")
 
 
 if __name__ == "__main__":

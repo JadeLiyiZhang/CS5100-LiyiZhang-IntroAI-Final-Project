@@ -1,0 +1,83 @@
+Loaded 395 students, including 130 at risk
+Experiments 1 and 2 report the mean over 10 stratified 75/25 train/test splits.
+F1 uses each model's threshold chosen on out-of-fold training scores (only approximately out-of-fold for Stacking).
+
+Experiment 1: Feature selection
+
+Round 1: k chosen from [5, 10, 20]
+Selected k=10: 10 of 56 encoded columns, covering 9 of 30 raw fields
+number__age, number__Fedu, number__failures, number__goout, number__absences, text__Fjob_services, text__guardian_other, text__higher_no, text__higher_yes, text__romantic_no
+  Split 0: k=10, raw fields used 9/30, dF1=-0.0415, dAUC=-0.0011
+  Split 1: k=5, raw fields used 4/30, dF1=+0.0990, dAUC=+0.0514
+  Split 2: k=5, raw fields used 4/30, dF1=-0.0417, dAUC=-0.0243
+  Split 3: k=20, raw fields used 14/30, dF1=-0.0396, dAUC=-0.0457
+  Split 4: k=10, raw fields used 8/30, dF1=-0.0399, dAUC=-0.0399
+  Split 5: k=20, raw fields used 14/30, dF1=-0.0037, dAUC=-0.0397
+  Split 6: k=20, raw fields used 14/30, dF1=-0.0151, dAUC=-0.0464
+  Split 7: k=20, raw fields used 15/30, dF1=-0.0595, dAUC=-0.0165
+  Split 8: k=20, raw fields used 14/30, dF1=-0.0480, dAUC=+0.0087
+  Split 9: k=5, raw fields used 4/30, dF1=-0.1158, dAUC=-0.0613
+Gradient Boosting, all features: F1=0.5106 (std 0.0393), ROC AUC=0.6282 (std 0.0377)
+Gradient Boosting, reduced features: F1=0.4801 (std 0.0485), ROC AUC=0.6067 (std 0.0548)
+Gradient Boosting, reduced features - Gradient Boosting, all features: dF1=-0.0306 (std 0.0515, wins 1/10), dAUC=-0.0215 (std 0.0318, wins 2/10)
+Saved /Users/jadezhang/Desktop/CS5100/CS5100-LiyiZhang-IntroAI-Final-Project/phase2/results/feature_selection_round1.csv
+
+Round 2: k chosen from [5, 10, 20, 30, 40]
+Selected k=40: 40 of 56 encoded columns, covering 25 of 30 raw fields
+number__age, number__Medu, number__Fedu, number__traveltime, number__failures, number__famrel, number__goout, number__Dalc, number__Walc, number__health, number__absences, text__school_GP, text__school_MS, text__sex_F, text__sex_M, text__address_R, text__address_U, text__famsize_GT3, text__famsize_LE3, text__Pstatus_A, text__Pstatus_T, text__Mjob_other, text__Mjob_services, text__Fjob_other, text__Fjob_services, text__Fjob_teacher, text__reason_course, text__reason_other, text__guardian_father, text__guardian_other, text__schoolsup_no, text__schoolsup_yes, text__famsup_no, text__famsup_yes, text__paid_no, text__paid_yes, text__higher_no, text__higher_yes, text__romantic_no, text__romantic_yes
+  Split 0: k=40, raw fields used 23/30, dF1=+0.0681, dAUC=+0.0955
+  Split 1: k=40, raw fields used 25/30, dF1=+0.0581, dAUC=+0.0427
+  Split 2: k=30, raw fields used 20/30, dF1=+0.0024, dAUC=+0.0813
+  Split 3: k=40, raw fields used 24/30, dF1=+0.0113, dAUC=-0.0106
+  Split 4: k=40, raw fields used 24/30, dF1=-0.0730, dAUC=-0.0202
+  Split 5: k=20, raw fields used 14/30, dF1=-0.0037, dAUC=-0.0397
+  Split 6: k=30, raw fields used 19/30, dF1=-0.0361, dAUC=+0.0028
+  Split 7: k=30, raw fields used 18/30, dF1=-0.0391, dAUC=-0.0014
+  Split 8: k=40, raw fields used 24/30, dF1=-0.0618, dAUC=-0.0211
+  Split 9: k=5, raw fields used 4/30, dF1=-0.1158, dAUC=-0.0613
+Gradient Boosting, all features: F1=0.5106 (std 0.0393), ROC AUC=0.6282 (std 0.0377)
+Gradient Boosting, reduced features: F1=0.4917 (std 0.0496), ROC AUC=0.6350 (std 0.0607)
+Gradient Boosting, reduced features - Gradient Boosting, all features: dF1=-0.0190 (std 0.0547, wins 4/10), dAUC=+0.0068 (std 0.0484, wins 4/10)
+Saved /Users/jadezhang/Desktop/CS5100/CS5100-LiyiZhang-IntroAI-Final-Project/phase2/results/feature_selection_round2.csv
+
+Experiment 2: Stacking and Baseline Models
+Scratch Random Forest: F1=0.5190 (std 0.0418), ROC AUC=0.6247 (std 0.0733)
+Gradient Boosting: F1=0.5106 (std 0.0393), ROC AUC=0.6282 (std 0.0377)
+Logistic Regression: F1=0.5353 (std 0.0187), ROC AUC=0.6487 (std 0.0297)
+Stacking: F1=0.5296 (std 0.0273), ROC AUC=0.6560 (std 0.0433)
+Stacking - Scratch Random Forest: dF1=+0.0106 (std 0.0398, wins 7/10), dAUC=+0.0313 (std 0.0410, wins 6/10)
+Stacking - Gradient Boosting: dF1=+0.0189 (std 0.0289, wins 8/10), dAUC=+0.0277 (std 0.0216, wins 9/10)
+Stacking - Logistic Regression: dF1=-0.0057 (std 0.0258, wins 4/10), dAUC=+0.0073 (std 0.0318, wins 6/10)
+Saved /Users/jadezhang/Desktop/CS5100/CS5100-LiyiZhang-IntroAI-Final-Project/phase2/results/stacking.csv
+
+Experiment 3: Online learning
+Adaptive weights = online weighted-majority style update using only the current batch's errors.
+Retrained experts = periodic batch retraining on all data seen so far.
+F1 uses a threshold re-chosen before each batch from all labelled scores seen so far,
+so F1 differences mix weighting with threshold calibration; ROC AUC isolates the weighting.
+  Batch 1 fixed experts (trained on 158 rows), updated weights: Random Forest=0.356, Gradient Boosting=0.305, Logistic Regression=0.338
+  Batch 1 retrained experts (trained on 158 rows), updated weights: Random Forest=0.356, Gradient Boosting=0.305, Logistic Regression=0.338
+  Batch 2 fixed experts (trained on 158 rows), updated weights: Random Forest=0.347, Gradient Boosting=0.269, Logistic Regression=0.384
+  Batch 2 retrained experts (trained on 206 rows), updated weights: Random Forest=0.345, Gradient Boosting=0.253, Logistic Regression=0.402
+  Batch 3 fixed experts (trained on 158 rows), updated weights: Random Forest=0.395, Gradient Boosting=0.249, Logistic Regression=0.356
+  Batch 3 retrained experts (trained on 254 rows), updated weights: Random Forest=0.337, Gradient Boosting=0.289, Logistic Regression=0.374
+  Batch 4 fixed experts (trained on 158 rows), updated weights: Random Forest=0.346, Gradient Boosting=0.229, Logistic Regression=0.425
+  Batch 4 retrained experts (trained on 301 rows), updated weights: Random Forest=0.275, Gradient Boosting=0.289, Logistic Regression=0.436
+  Batch 5 fixed experts (trained on 158 rows), updated weights: Random Forest=0.365, Gradient Boosting=0.187, Logistic Regression=0.448
+  Batch 5 retrained experts (trained on 348 rows), updated weights: Random Forest=0.255, Gradient Boosting=0.297, Logistic Regression=0.448
+Fixed experts, equal weights: F1=0.5302, ROC AUC=0.6667
+Fixed experts, adaptive score weights: F1=0.5209, ROC AUC=0.6630
+Retrained experts, equal weights: F1=0.5308, ROC AUC=0.6636
+Retrained experts, adaptive score weights: F1=0.5112, ROC AUC=0.6586
+
+Mean over 20 random base/stream splits:
+Fixed experts, equal weights: F1=0.5131 (std 0.0199), ROC AUC=0.6488 (std 0.0265)
+Fixed experts, adaptive score weights: F1=0.5162 (std 0.0195), ROC AUC=0.6481 (std 0.0266)
+Retrained experts, equal weights: F1=0.5199 (std 0.0175), ROC AUC=0.6635 (std 0.0195)
+Retrained experts, adaptive score weights: F1=0.5166 (std 0.0188), ROC AUC=0.6629 (std 0.0196)
+Paired differences (effect of adaptive weights, then effect of retraining):
+Fixed experts, adaptive score weights - Fixed experts, equal weights: dF1=+0.0032 (std 0.0079, wins 11/20), dAUC=-0.0007 (std 0.0026, wins 9/20)
+Retrained experts, adaptive score weights - Retrained experts, equal weights: dF1=-0.0033 (std 0.0108, wins 7/20), dAUC=-0.0006 (std 0.0031, wins 10/20)
+Retrained experts, equal weights - Fixed experts, equal weights: dF1=+0.0068 (std 0.0199, wins 12/20), dAUC=+0.0146 (std 0.0239, wins 12/20)
+Saved /Users/jadezhang/Desktop/CS5100/CS5100-LiyiZhang-IntroAI-Final-Project/phase2/results/online_learning.csv
+Saved /Users/jadezhang/Desktop/CS5100/CS5100-LiyiZhang-IntroAI-Final-Project/phase2/results/summary.md

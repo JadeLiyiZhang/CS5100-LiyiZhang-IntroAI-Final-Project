@@ -45,21 +45,34 @@ def best_threshold(target, scores):
     return thresholds[int(np.argmax(f1s))]
 
 def summarize_runs(runs):
-    """Print mean/std F1 and ROC AUC for each model over repeated runs."""
+    """Print mean/std F1 and ROC AUC for each model over repeated runs.
+    Returns the same numbers as markdown table lines."""
+    lines = ["| Model | F1 mean | F1 std | ROC AUC mean | ROC AUC std |",
+             "|---|---|---|---|---|"]
     for name in runs[0]:
         f1s = np.array([run[name][0] for run in runs])
         aucs = np.array([run[name][1] for run in runs])
         print(f"{name}: F1={f1s.mean():.4f} (std {f1s.std():.4f}), "
               f"ROC AUC={aucs.mean():.4f} (std {aucs.std():.4f})")
+        lines.append(f"| {name} | {f1s.mean():.4f} | {f1s.std():.4f} | "
+                     f"{aucs.mean():.4f} | {aucs.std():.4f} |")
+    return lines
 
 def compare_pairs(runs, pairs):
-    """Print paired (model - baseline) differences over the same splits."""
+    """Print paired (model - baseline) differences over the same splits.
+    Returns the same numbers as markdown table lines."""
+    lines = ["| Comparison | Mean dF1 | F1 wins | Mean dAUC | AUC wins |",
+             "|---|---|---|---|---|"]
     for name, baseline_name in pairs:
         f1_diffs = np.array([run[name][0] - run[baseline_name][0] for run in runs])
         auc_diffs = np.array([run[name][1] - run[baseline_name][1] for run in runs])
         print(f"{name} - {baseline_name}: "
               f"dF1={f1_diffs.mean():+.4f} (std {f1_diffs.std():.4f}, wins {(f1_diffs > 0).sum()}/{len(runs)}), "
               f"dAUC={auc_diffs.mean():+.4f} (std {auc_diffs.std():.4f}, wins {(auc_diffs > 0).sum()}/{len(runs)})")
+        lines.append(f"| {name} - {baseline_name} | {f1_diffs.mean():+.4f} | "
+                     f"{(f1_diffs > 0).sum()}/{len(runs)} | {auc_diffs.mean():+.4f} | "
+                     f"{(auc_diffs > 0).sum()}/{len(runs)} |")
+    return lines
 
 def print_scores(name, target, predictions, scores):
     """Print the scores for a model."""
