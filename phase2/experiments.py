@@ -7,43 +7,83 @@ from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score, roc_auc_score
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
+from sklearn.model_selection import (
+    GridSearchCV, StratifiedKFold, cross_val_predict, train_test_split,
+)
 from sklearn.pipeline import Pipeline
 
 from student_project.student_project import RandomForest, train_gb_pipeline
 
-from .common import build_preprocessor, forest_scores, load_features, print_scores
+from .common import (
+    best_threshold, build_preprocessor, compare_pairs, forest_scores, load_features,
+    print_scores, summarize_runs,
+)
 
 
 RANDOM_STATE = 42
+REPEATS = 10
+ONLINE_REPEATS = 20
+K_CANDIDATES_ROUND_1 = [5, 10, 20]
+K_CANDIDATES_ROUND_2 = [5, 10, 20, 30, 40]
 
 #----------------Experiment 1: Feature Selection-------------------------------------------------------------
-def run_feature_selection(train_features, test_features, train_target, test_target):
-    """Run feature selection experiment. 
-    Choose the best subset of features based on training-set cross-validation 
-    and score on the test set."""
-    print("\nExperiment 1: Feature selection")
-    # Build a pipeline that preprocesses the features, selects the best subset, and trains a gradient boosting model.
-    model = Pipeline([
-        ("preprocessor", build_preprocessor(train_features)),
-        ("selector", SelectKBest(score_func=f_classif)),
-        ("classifier", GradientBoostingClassifier(random_state=RANDOM_STATE)),
-    ])
-    # The full dataset has 30 raw features. Each fold retains at least 20
-    # encoded features, so all three candidate values are valid.
+def tuned_test_result(model, train_features, train_target, test_features, test_target, folds):
+    """Fit the model, pick its F1 threshold from out-of-fold training scores,
+    and return (F1, ROC AUC) on the test set."""
+    out_of_fold_scores = cross_val_predict(
+        model, train_features, train_target, cv=folds, method="predict_proba"
+    )[:, 1]
+    threshold = best_threshold(train_target, out_of_fold_scores)
+    test_scores = model.fit(train_features, train_target).predict_proba(test_features)[:, 1]
+    return f1_score(test_target, test_scores >= threshold), roc_auc_score(test_target, test_scores)
+
+
+def raw_fields_used(raw_columns, encoded_names):
+    """Return the raw input columns that at least one selected encoded column comes from.
+    A one-hot column such as text__higher_yes still requires the raw field "higher"."""
+    stripped = [name.split("__", 1)[1] for name in encoded_names]
+    return [
+        column for column in raw_columns
+        if any(name == column or name.startswith(column + "_") for name in stripped)
+    ]
+
+
+def run_feature_selection(train_features, test_features, train_target, test_target,
+                          k_candidates, verbose=True):
+    """Compare Gradient Boosting on all encoded features with Gradient Boosting on
+    a reduced set of k features, where k is chosen by training-set cross-validation
+    ROC AUC. The F1 threshold is chosen separately, on out-of-fold training scores.
+    Returns the scores, the chosen k and the number of raw fields still needed."""
+    def make_model(k):
+        return Pipeline([
+            ("preprocessor", build_preprocessor(train_features)),
+            ("selector", SelectKBest(score_func=f_classif, k=k)),
+            ("classifier", GradientBoostingClassifier(random_state=RANDOM_STATE)),
+        ])
+
+    # The 30 raw features one-hot encode to 56 columns, and every fold keeps all
+    # categories, so any k up to 40 is valid. "all" is excluded so the reduced
+    # model is always genuinely different from the baseline.
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
-    search = GridSearchCV(model, {"selector__k": [5, 10, 20]}, scoring="f1", cv=folds)
+    search = GridSearchCV(
+        make_model(k_candidates[0]), {"selector__k": k_candidates}, scoring="roc_auc", cv=folds
+    )
     search.fit(train_features, train_target)
+    best_k = search.best_params_["selector__k"]
     selected_model = search.best_estimator_
     encoded_names = selected_model.named_steps["preprocessor"].get_feature_names_out()
     selected_names = encoded_names[selected_model.named_steps["selector"].get_support()]
-    print(f"Selected {len(selected_names)} of {len(encoded_names)} encoded features")
-    print(", ".join(selected_names))
-    print_scores(
-        "Gradient Boosting with feature selection", test_target,
-        selected_model.predict(test_features),
-        selected_model.predict_proba(test_features)[:, 1],
-    )
+    raw_fields = raw_fields_used(train_features.columns, selected_names)
+    if verbose:
+        print(f"Selected k={best_k}: {len(selected_names)} of {len(encoded_names)} encoded columns, "
+              f"covering {len(raw_fields)} of {train_features.shape[1]} raw fields")
+        print(", ".join(selected_names))
+
+    args = (train_features, train_target, test_features, test_target, folds)
+    return {
+        "Gradient Boosting, all features": tuned_test_result(make_model("all"), *args),
+        "Gradient Boosting, reduced features": tuned_test_result(make_model(best_k), *args),
+    }, best_k, len(raw_fields)
 
 #----------------Experiment 2: Stacking and Baseline Models-------------------------------------------------------------
 def score_base_models(train_features, train_target, evaluation_features):
@@ -72,8 +112,8 @@ def score_base_models(train_features, train_target, evaluation_features):
 
 
 def run_stacking(train_features, test_features, train_target, test_target):
-    """Train the meta-model on the out-of-fold scores from the base models and evaluate on the test set."""
-    print("\nExperiment 2: Stacking and Baseline Models")
+    """Train the meta-model on the out-of-fold scores from the base models and evaluate on the test set.
+    Every model's F1 threshold is chosen on its own out-of-fold training scores."""
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     out_of_fold_scores = np.empty((len(train_target), 3))
     # Each row gets scores from base models fitted on the other folds.
@@ -87,37 +127,76 @@ def run_stacking(train_features, test_features, train_target, test_target):
 
     meta_model = LogisticRegression(max_iter=1000)
     meta_model.fit(out_of_fold_scores, train_target)
-    test_scores, test_predictions = score_base_models(
-        train_features, train_target, test_features
-    )
-    base_model_names = [
-        "Scratch Random Forest",
-        "Gradient Boosting",
-        "Logistic Regression",
-    ]
-    for model_column, base_model_name in enumerate(base_model_names):
-        base_predictions = test_predictions[:, model_column]
-        base_scores = test_scores[:, model_column]
-        print_scores(base_model_name, test_target, base_predictions, base_scores)
+    # The fitted meta-model has seen every training row, so its threshold is chosen on
+    # out-of-fold meta predictions from meta-models fitted on the other folds.
+    meta_out_of_fold_scores = cross_val_predict(
+        LogisticRegression(max_iter=1000), out_of_fold_scores, train_target,
+        cv=folds, method="predict_proba",
+    )[:, 1]
+    test_scores, _ = score_base_models(train_features, train_target, test_features)
 
-    stacking_predictions = meta_model.predict(test_scores)
-    stacking_scores = meta_model.predict_proba(test_scores)[:, 1]
-    print_scores("Stacking", test_target, stacking_predictions, stacking_scores)
+    # Each entry pairs a model's out-of-fold training scores with its test scores.
+    model_scores = {
+        "Scratch Random Forest": (out_of_fold_scores[:, 0], test_scores[:, 0]),
+        "Gradient Boosting": (out_of_fold_scores[:, 1], test_scores[:, 1]),
+        "Logistic Regression": (out_of_fold_scores[:, 2], test_scores[:, 2]),
+        "Stacking": (meta_out_of_fold_scores, meta_model.predict_proba(test_scores)[:, 1]),
+    }
+    results = {}
+    for name, (train_scores, scores) in model_scores.items():
+        threshold = best_threshold(train_target, train_scores)
+        results[name] = (
+            f1_score(test_target, scores >= threshold),
+            roc_auc_score(test_target, scores),
+        )
+    return results
 
 #----------------Experiment 3: Online Learning-------------------------------------------------------------
 def run_online_learning(features, target, beta=0.05, random_state=RANDOM_STATE, verbose=True):
     """Compare experts fitted once on the base data with experts that are refitted
-    on all data seen so far, with equal or adaptive weights on the experts' scores.
-    Each batch is scored before its labels are used for any update."""
+    on all data seen so far, each with equal or adaptive weights on the experts' scores.
+    Adaptive weights are the online (weighted-majority style) part; refitting is
+    periodic batch retraining. Each batch is scored, and its threshold chosen, before
+    its labels are used for any update."""
     base_features, stream_features, base_target, stream_target = train_test_split(
         features, target, train_size=0.4, stratify=target, random_state=random_state
     )
     expert_names = ["Random Forest", "Gradient Boosting", "Logistic Regression"]
-    fixed_expert_scores, _ = score_base_models(base_features, base_target, stream_features)
+    method_names = [
+        "Fixed experts, equal weights",
+        "Fixed experts, adaptive score weights",
+        "Retrained experts, equal weights",
+        "Retrained experts, adaptive score weights",
+    ]
+
+    # Every method starts from the same threshold history: out-of-fold equal-weight
+    # scores on the base data. Later batches add each method's own stream scores.
+    base_out_of_fold_scores = np.empty(len(base_target))
+    folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    for fit_rows, validation_rows in folds.split(base_features, base_target):
+        fold_scores, _ = score_base_models(
+            base_features.iloc[fit_rows], base_target[fit_rows], base_features.iloc[validation_rows]
+        )
+        base_out_of_fold_scores[validation_rows] = fold_scores.mean(axis=1)
+    score_history = {name: [base_out_of_fold_scores] for name in method_names}
+    target_history = [base_target]
+    predictions = {name: np.empty(len(stream_target), dtype=int) for name in method_names}
+
+    fixed_expert_scores, fixed_expert_votes = score_base_models(
+        base_features, base_target, stream_features
+    )
     fixed_scores = fixed_expert_scores.mean(axis=1)
+    fixed_weighted_scores = np.empty(len(stream_target))
     retrained_scores = np.empty(len(stream_target))
-    weighted_scores = np.empty(len(stream_target))
-    weights = np.full(len(expert_names), 1 / len(expert_names))
+    retrained_weighted_scores = np.empty(len(stream_target))
+    fixed_weights = np.full(len(expert_names), 1 / len(expert_names))
+    retrained_weights = fixed_weights.copy()
+
+    def update(weights, votes, batch_target):
+        # Weighted-majority style update: shrink an expert's weight by (1 - beta) for every mistake.
+        expert_mistakes = (votes != batch_target[:, None]).sum(axis=0)
+        weights *= (1 - beta) ** expert_mistakes
+        weights /= weights.sum()
 
     batches = np.array_split(np.arange(len(stream_target)), 5)
     for batch_number, rows in enumerate(batches, start=1):
@@ -127,53 +206,72 @@ def run_online_learning(features, target, beta=0.05, random_state=RANDOM_STATE, 
             seen_features, seen_target, stream_features.iloc[rows]
         )
         batch_target = stream_target[rows]
+        fixed_weighted_scores[rows] = fixed_expert_scores[rows] @ fixed_weights
         retrained_scores[rows] = batch_scores.mean(axis=1)
-        weighted_scores[rows] = batch_scores @ weights
+        retrained_weighted_scores[rows] = batch_scores @ retrained_weights
 
-        # Weighted-majority style update: shrink an expert's weight by (1 - beta) for every mistake.
-        expert_mistakes = (batch_votes != batch_target[:, None]).sum(axis=0)
-        weights *= (1 - beta) ** expert_mistakes
-        weights /= weights.sum()
+        batch_method_scores = {
+            "Fixed experts, equal weights": fixed_scores[rows],
+            "Fixed experts, adaptive score weights": fixed_weighted_scores[rows],
+            "Retrained experts, equal weights": retrained_scores[rows],
+            "Retrained experts, adaptive score weights": retrained_weighted_scores[rows],
+        }
+        history_target = np.concatenate(target_history)
+        for name, scores in batch_method_scores.items():
+            threshold = best_threshold(history_target, np.concatenate(score_history[name]))
+            predictions[name][rows] = scores >= threshold
+            score_history[name].append(scores)
+        target_history.append(batch_target)
+
+        update(fixed_weights, fixed_expert_votes[rows], batch_target)
+        update(retrained_weights, batch_votes, batch_target)
         if verbose:
-            weight_summary = ", ".join(
-                f"{name}={weight:.3f}" for name, weight in zip(expert_names, weights)
-            )
-            print(f"  Batch {batch_number}: trained on {len(seen_target)} rows, "
-                  f"updated weights: {weight_summary}")
+            for label, weights in [("fixed", fixed_weights), ("retrained", retrained_weights)]:
+                weight_summary = ", ".join(
+                    f"{name}={weight:.3f}" for name, weight in zip(expert_names, weights)
+                )
+                print(f"  Batch {batch_number} {label} experts (trained on "
+                      f"{len(base_target) if label == 'fixed' else len(seen_target)} rows), "
+                      f"updated weights: {weight_summary}")
 
     results = {
         "Fixed experts, equal weights": fixed_scores,
+        "Fixed experts, adaptive score weights": fixed_weighted_scores,
         "Retrained experts, equal weights": retrained_scores,
-        "Retrained experts, adaptive score weights": weighted_scores,
+        "Retrained experts, adaptive score weights": retrained_weighted_scores,
     }
     if verbose:
         for name, scores in results.items():
-            print_scores(name, stream_target, scores > 0.5, scores)
+            print_scores(name, stream_target, predictions[name], scores)
     return {
-        name: (f1_score(stream_target, scores > 0.5), roc_auc_score(stream_target, scores))
+        name: (f1_score(stream_target, predictions[name]), roc_auc_score(stream_target, scores))
         for name, scores in results.items()
     }
 
 
-def run_online_learning_repeats(features, target, repeats=10):
+def run_online_learning_repeats(features, target, repeats=ONLINE_REPEATS):
     """Repeat the online experiment over several random base/stream splits."""
     print("\nExperiment 3: Online learning")
+    print("Adaptive weights = online weighted-majority style update (no past data revisited).")
+    print("Retrained experts = periodic batch retraining on all data seen so far.")
+    print("F1 uses a threshold re-chosen before each batch from all labelled scores seen so far.")
     run_online_learning(features, target)
     print(f"\nMean over {repeats} random base/stream splits:")
     runs = [
         run_online_learning(features, target, random_state=seed, verbose=False)
         for seed in range(repeats)
     ]
-    fixed_name = "Fixed experts, equal weights"
-    for name in runs[0]:
-        f1s = np.array([run[name][0] for run in runs])
-        aucs = np.array([run[name][1] for run in runs])
-        line = (f"{name}: F1={f1s.mean():.4f} (std {f1s.std():.4f}), "
-                f"ROC AUC={aucs.mean():.4f} (std {aucs.std():.4f})")
-        if name != fixed_name:
-            wins = sum(run[name][1] > run[fixed_name][1] for run in runs)
-            line += f", higher AUC than fixed in {wins}/{repeats} splits"
-        print(line)
+    summarize_runs(runs)
+    print("Paired differences (effect of adaptive weights, then effect of retraining):")
+    compare_pairs(runs, [
+        ("Fixed experts, adaptive score weights", "Fixed experts, equal weights"),
+        ("Retrained experts, adaptive score weights", "Retrained experts, equal weights"),
+        ("Retrained experts, equal weights", "Fixed experts, equal weights"),
+    ])
+
+
+def split_data(features, target, seed):
+    return train_test_split(features, target, test_size=0.25, stratify=target, random_state=seed)
 
 
 def main():
@@ -186,11 +284,39 @@ def main():
     args = parser.parse_args()
     features, target = load_features(args.dataset)
     print(f"Loaded {len(target)} students, including {target.sum()} at risk")
-    train_features, test_features, train_target, test_target = train_test_split(
-        features, target, test_size=0.25, stratify=target, random_state=RANDOM_STATE
-    )
-    run_stacking(train_features, test_features, train_target, test_target)
-    run_feature_selection(train_features, test_features, train_target, test_target)
+    print(f"Experiments 1 and 2 report the mean over {REPEATS} stratified 75/25 train/test splits.")
+    print("F1 uses each model's threshold chosen on out-of-fold training scores.")
+
+    print("\nExperiment 1: Feature selection")
+    all_name, reduced_name = "Gradient Boosting, all features", "Gradient Boosting, reduced features"
+    # Round 1 tested only strong reduction; round 2 added moderate k after seeing
+    # round 1, on the same splits. Both rounds are reported.
+    for round_number, k_candidates in enumerate([K_CANDIDATES_ROUND_1, K_CANDIDATES_ROUND_2], start=1):
+        print(f"\nRound {round_number}: k chosen from {k_candidates}")
+        run_feature_selection(*split_data(features, target, RANDOM_STATE), k_candidates)
+        selection_runs = []
+        for seed in range(REPEATS):
+            results, best_k, raw_count = run_feature_selection(
+                *split_data(features, target, seed), k_candidates, verbose=False
+            )
+            selection_runs.append(results)
+            print(f"  Split {seed}: k={best_k}, raw fields used {raw_count}/{features.shape[1]}, "
+                  f"dF1={results[reduced_name][0] - results[all_name][0]:+.4f}, "
+                  f"dAUC={results[reduced_name][1] - results[all_name][1]:+.4f}")
+        summarize_runs(selection_runs)
+        compare_pairs(selection_runs, [(reduced_name, all_name)])
+
+    print("\nExperiment 2: Stacking and Baseline Models")
+    stacking_runs = [
+        run_stacking(*split_data(features, target, seed)) for seed in range(REPEATS)
+    ]
+    summarize_runs(stacking_runs)
+    compare_pairs(stacking_runs, [
+        ("Stacking", "Scratch Random Forest"),
+        ("Stacking", "Gradient Boosting"),
+        ("Stacking", "Logistic Regression"),
+    ])
+
     run_online_learning_repeats(features, target)
 
 

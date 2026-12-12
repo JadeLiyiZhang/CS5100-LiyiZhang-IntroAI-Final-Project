@@ -38,6 +38,29 @@ def forest_scores(forest, features):
     all_votes = np.column_stack([tree.predict(features) for tree in forest.trees])
     return np.mean(all_votes == 1, axis=1)
 
+def best_threshold(target, scores):
+    """Return the score threshold that maximizes F1 on the given (training) data."""
+    thresholds = np.linspace(0.05, 0.95, 91)
+    f1s = [f1_score(target, scores >= threshold, zero_division=0) for threshold in thresholds]
+    return thresholds[int(np.argmax(f1s))]
+
+def summarize_runs(runs):
+    """Print mean/std F1 and ROC AUC for each model over repeated runs."""
+    for name in runs[0]:
+        f1s = np.array([run[name][0] for run in runs])
+        aucs = np.array([run[name][1] for run in runs])
+        print(f"{name}: F1={f1s.mean():.4f} (std {f1s.std():.4f}), "
+              f"ROC AUC={aucs.mean():.4f} (std {aucs.std():.4f})")
+
+def compare_pairs(runs, pairs):
+    """Print paired (model - baseline) differences over the same splits."""
+    for name, baseline_name in pairs:
+        f1_diffs = np.array([run[name][0] - run[baseline_name][0] for run in runs])
+        auc_diffs = np.array([run[name][1] - run[baseline_name][1] for run in runs])
+        print(f"{name} - {baseline_name}: "
+              f"dF1={f1_diffs.mean():+.4f} (std {f1_diffs.std():.4f}, wins {(f1_diffs > 0).sum()}/{len(runs)}), "
+              f"dAUC={auc_diffs.mean():+.4f} (std {auc_diffs.std():.4f}, wins {(auc_diffs > 0).sum()}/{len(runs)})")
+
 def print_scores(name, target, predictions, scores):
     """Print the scores for a model."""
     f1 = f1_score(target, predictions)
